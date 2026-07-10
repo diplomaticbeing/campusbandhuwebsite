@@ -26,12 +26,15 @@ function ClerkAuthTroubleshooting({ mode }: { mode: "sign-in" | "sign-up" }) {
       </p>
       {mismatch ? (
         <p className="text-xs text-muted-foreground">
-          Your <code className="text-foreground">pk_live_</code> key loads Clerk from{" "}
-          <code className="text-foreground">{mismatch.frontendApi}</code>, but this site runs on{" "}
-          <code className="text-foreground">{mismatch.currentOrigin}</code>. Until{" "}
-          <code className="text-foreground">campusbandhu.com</code> DNS and Clerk production
-          certificates are live, use the <strong>Development</strong> key (
-          <code className="text-foreground">pk_test_…</code>) on Vercel instead.
+          Your <code className="text-foreground">pk_live_</code> key is for{" "}
+          <code className="text-foreground">campusbandhu.com</code>, but this page is on{" "}
+          <code className="text-foreground">{mismatch.currentOrigin}</code>. Set{" "}
+          <code className="text-foreground">VITE_CLERK_PUBLISHABLE_KEY_FALLBACK</code> to your{" "}
+          <code className="text-foreground">pk_test_…</code> key for local dev, or open{" "}
+          <a href="https://campusbandhu.com/sign-in" className="text-primary underline">
+            campusbandhu.com/sign-in
+          </a>
+          .
         </p>
       ) : isLiveKey ? (
         <p className="text-xs text-muted-foreground">

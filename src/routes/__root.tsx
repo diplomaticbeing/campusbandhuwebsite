@@ -6,7 +6,11 @@ import { ProfileSyncGate } from "@/components/ProfileSyncGate";
 import { FirstVisitGate } from "@/components/leads/FirstVisitGate";
 import { AuthPromptProvider } from "@/components/AuthPromptProvider";
 import { ClerkRootProvider } from "@/components/ClerkRootProvider";
-import { clerkDashboardPathHints, clerkPublishableKeyLooksValid } from "@/lib/clerk-auth";
+import {
+  clerkDashboardPathHints,
+  clerkPublishableKeyLooksValid,
+  resolveClerkPublishableKey,
+} from "@/lib/clerk-auth";
 
 import appCss from "../styles.css?url";
 
@@ -32,7 +36,11 @@ function NotFoundComponent() {
   );
 }
 
-function ClerkConfigError() {
+function ClerkConfigError({
+  blocked,
+}: {
+  blocked?: { frontendApi: string; currentOrigin: string };
+}) {
   const origin =
     typeof window !== "undefined" ? window.location.origin : "http://localhost:8080";
   const paths = clerkDashboardPathHints(origin);
@@ -40,15 +48,27 @@ function ClerkConfigError() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-lg text-center space-y-3">
-        <h1 className="text-xl font-bold text-foreground">Clerk is not configured</h1>
-        <p className="text-sm text-muted-foreground">
-          After switching Clerk accounts, paste the new publishable key from Clerk → API keys into{" "}
-          <code className="text-foreground">.env.local</code> and Vercel as{" "}
-          <code className="text-foreground">VITE_CLERK_PUBLISHABLE_KEY</code>, then restart dev or
-          redeploy.
-        </p>
+        <h1 className="text-xl font-bold text-foreground">
+          {blocked ? "Clerk production domain is not live yet" : "Clerk is not configured"}
+        </h1>
+        {blocked ? (
+          <p className="text-sm text-muted-foreground text-left">
+            Your <code className="text-foreground">pk_live_</code> key is for{" "}
+            <code className="text-foreground">campusbandhu.com</code>. On localhost, add{" "}
+            <code className="text-foreground">VITE_CLERK_PUBLISHABLE_KEY_FALLBACK</code> with your{" "}
+            <code className="text-foreground">pk_test_…</code> key in{" "}
+            <code className="text-foreground">.env.local</code> and restart the dev server.
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            After switching Clerk accounts, paste the new publishable key from Clerk → API keys into{" "}
+            <code className="text-foreground">.env.local</code> and Vercel as{" "}
+            <code className="text-foreground">VITE_CLERK_PUBLISHABLE_KEY</code>, then restart dev or
+            redeploy.
+          </p>
+        )}
         <div className="text-xs text-muted-foreground text-left">
-          <p>In the new Clerk app → Configure → Paths, allow these URLs:</p>
+          <p>In Clerk → Configure → Paths, allow these URLs:</p>
           <ul className="mt-2 list-disc pl-5 space-y-1">
             {paths.map((p) => (
               <li key={p}>
@@ -130,14 +150,18 @@ function RootComponent() {
       }),
   );
 
-  const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim() ?? "";
+  const resolved = resolveClerkPublishableKey();
 
-  if (!clerkPublishableKeyLooksValid(publishableKey)) {
+  if ("blocked" in resolved) {
+    return <ClerkConfigError blocked={resolved.blocked} />;
+  }
+
+  if (!clerkPublishableKeyLooksValid(resolved.key)) {
     return <ClerkConfigError />;
   }
 
   return (
-    <ClerkRootProvider publishableKey={publishableKey}>
+    <ClerkRootProvider publishableKey={resolved.key}>
       <QueryClientProvider client={queryClient}>
         <AuthPromptProvider>
           <ProfileSyncGate />

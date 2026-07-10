@@ -14,6 +14,12 @@ export const CLERK_DEV_REDIRECT_ORIGINS = [
   "http://127.0.0.1:5173",
 ] as const;
 
+/** Production site origins — keep in sync with Clerk Dashboard → Paths. */
+export const CLERK_PRODUCTION_ORIGINS = [
+  "https://campusbandhu.com",
+  "https://www.campusbandhu.com",
+] as const;
+
 export function clerkPublishableKeyLooksValid(key: string): boolean {
   return /^pk_(test|live)_/.test(key.trim());
 }
@@ -23,7 +29,10 @@ export function clerkPublishableKeyLooksValid(key: string): boolean {
  * Includes the current browser origin and optional VITE_APP_URL (set on Vercel).
  */
 export function getClerkAllowedRedirectOrigins(): string[] {
-  const origins = new Set<string>([...CLERK_DEV_REDIRECT_ORIGINS]);
+  const origins = new Set<string>([
+    ...CLERK_DEV_REDIRECT_ORIGINS,
+    ...CLERK_PRODUCTION_ORIGINS,
+  ]);
 
   const appUrl = import.meta.env.VITE_APP_URL?.trim();
   if (appUrl) {
@@ -93,4 +102,43 @@ export function getClerkCustomDomainMismatch(publishableKey: string): {
   if (currentOrigin.includes(siteDomain)) return null;
 
   return { frontendApi, currentOrigin };
+}
+
+export type ClerkKeyResolution =
+  | { key: string; source: "primary" | "fallback" }
+  | {
+      key: "";
+      blocked: { frontendApi: string; currentOrigin: string };
+    };
+
+/**
+ * pk_live keys load scripts from clerk.yourdomain.com.
+ * On localhost / vercel.app, use VITE_CLERK_PUBLISHABLE_KEY_FALLBACK (pk_test) for dev.
+ */
+export function resolveClerkPublishableKey(): ClerkKeyResolution {
+  const primary = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim() ?? "";
+  const fallback =
+    import.meta.env.VITE_CLERK_PUBLISHABLE_KEY_FALLBACK?.trim() ??
+    import.meta.env.VITE_CLERK_PUBLISHABLE_KEY_DEV?.trim() ??
+    "";
+
+  if (!primary) {
+    return fallback
+      ? { key: fallback, source: "fallback" }
+      : { key: "", blocked: { frontendApi: "unknown", currentOrigin: "" } };
+  }
+
+  const mismatch = getClerkCustomDomainMismatch(primary);
+  if (mismatch) {
+    if (fallback) return { key: fallback, source: "fallback" };
+    return {
+      key: "",
+      blocked: {
+        frontendApi: mismatch.frontendApi,
+        currentOrigin: mismatch.currentOrigin,
+      },
+    };
+  }
+
+  return { key: primary, source: "primary" };
 }
